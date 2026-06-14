@@ -1,70 +1,175 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quiz Scorekeeper</title>
-  <link rel="stylesheet" href="styles.css" />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Balanced Catan Board Generator</title>
+<style>
+  :root {
+    --wood:#2f6b3a; --brick:#b1532c; --sheep:#8dc056; --wheat:#e8c34a; --ore:#7d8794; --desert:#d9c08a;
+    --panel:#f5ead0; --ink:#3c2c18; --muted:#7a6038; --accent:#c0712e; --sea:#10403b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; min-height:100vh;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:#16403b; color:var(--ink);
+  }
+  #bg-canvas { position:fixed; inset:0; width:100%; height:100%; z-index:0; opacity:.72; pointer-events:none; }
+  header, .wrap { position:relative; z-index:1; }
+  header { text-align:center; padding:30px 16px 12px; }
+  header h1 {
+    margin:0; font-size:30px; letter-spacing:.4px;
+    font-family:Georgia,"Times New Roman",serif; color:#f7ecd2;
+    text-shadow:0 2px 10px rgba(0,0,0,.6), 0 1px 0 #7a3e16;
+  }
+  header p { margin:8px 0 0; color:#ecdfbf; font-size:14.5px; text-shadow:0 1px 4px rgba(0,0,0,.5); }
+
+  .wrap { display:flex; flex-wrap:wrap; gap:22px; justify-content:center; align-items:flex-start;
+          padding:18px; max-width:1120px; margin:0 auto; }
+  .controls {
+    width:288px; flex:0 0 auto; padding:20px;
+    background:linear-gradient(#f8eed5,#efe0bd);
+    border:2px solid #9a6328; border-radius:16px;
+    box-shadow:0 10px 28px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.6);
+    color:var(--ink);
+  }
+  .controls h2 { margin:0 0 14px; font-size:13px; color:#9a6328; text-transform:uppercase; letter-spacing:.12em;
+                 font-weight:800; font-family:Georgia,serif; }
+  .seg { display:flex; background:#e6d4ac; border-radius:9px; padding:4px; margin-bottom:14px; border:1px solid #cdb285; }
+  .seg button { flex:1; border:0; background:transparent; color:#7a5a30; padding:9px 6px; border-radius:6px;
+                font-size:13px; font-weight:700; cursor:pointer; }
+  .seg button.active { background:var(--accent); color:#fff4e3; box-shadow:0 2px 4px rgba(0,0,0,.25); }
+  .genbtn { width:100%; border:0; background:var(--accent); color:#fff4e3; font-size:15.5px; font-weight:800;
+            padding:13px; border-radius:9px; cursor:pointer; box-shadow:0 4px 0 #8f4d18; letter-spacing:.3px; }
+  .genbtn:active { transform:translateY(2px); box-shadow:0 2px 0 #8f4d18; }
+  .genbtn:hover { filter:brightness(1.05); }
+  .rules { margin-top:18px; padding-left:18px; font-size:12.5px; line-height:1.65; color:#6a5028; }
+  .rules li { margin-bottom:4px; }
+  .report { margin-top:16px; font-size:12.5px; border-top:1px solid #d2bb8c; padding-top:12px; }
+  .report .row { display:flex; justify-content:space-between; padding:3px 0; }
+  .report .ok { color:#3f7d2f; font-weight:700; }
+  .board { flex:1 1 480px; min-width:320px; background:var(--sea); border-radius:18px; padding:14px;
+           box-shadow:inset 0 0 0 6px #082b27, inset 0 0 50px rgba(0,0,0,.55),
+                      0 10px 30px rgba(0,0,0,.4), 0 0 0 2px #9a6328; }
+  svg#svg { width:100%; height:auto; display:block; }
+  .hexlabel { font-size:8px; fill:rgba(255,255,255,.62); text-anchor:middle; pointer-events:none; }
+  .tnum { font-weight:800; text-anchor:middle; font-family:Georgia,serif; }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:14px; font-size:12px; color:#6a5028; }
+  .legend span { display:inline-flex; align-items:center; gap:5px; }
+  .swatch { width:12px; height:12px; border-radius:3px; display:inline-block; border:1px solid rgba(0,0,0,.15); }
+</style>
 </head>
 <body>
-  <main id="app">
-    <header class="app-header">
-      <h1>Quiz Scorekeeper</h1>
-    </header>
+<svg id="bg-canvas" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
 
-    <section id="phase-setup" class="phase" hidden>
-      <h2>Set up your quiz</h2>
+<header>
+  <h1>⚓ Balanced Catan Board Generator</h1>
+  <p>Fair islands — no clustered resources, balanced odds, legal number spreads.</p>
+</header>
 
-      <div class="field">
-        <label for="num-contestants">Number of contestants</label>
-        <input type="number" id="num-contestants" min="1" max="20" value="2" />
-      </div>
+<div class="wrap">
+  <div class="controls">
+    <h2>Setup</h2>
+    <div class="seg" id="modeSeg">
+      <button data-mode="base" class="active">3–4 Players</button>
+      <button data-mode="ext">5–6 Players</button>
+    </div>
+    <button class="genbtn" id="genBtn">Generate Board</button>
+    <ul class="rules">
+      <li>🔴 6 &amp; 8 never touch (official)</li>
+      <li>🚫 No identical numbers adjacent</li>
+      <li>⚖️ Balanced intersection odds (pips)</li>
+      <li>🌾 No clustered same-resource tiles</li>
+    </ul>
+    <div class="report" id="report"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <div class="board"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+</div>
 
-      <div id="contestant-names" class="stack"></div>
+<script>
+(() => {
+  "use strict";
+  const RES = {
+    wood:{color:"#2f6b3a",label:"Wood"}, brick:{color:"#b1532c",label:"Brick"},
+    sheep:{color:"#8dc056",label:"Sheep"}, wheat:{color:"#e8c34a",label:"Wheat"},
+    ore:{color:"#7d8794",label:"Ore"}, desert:{color:"#d9c08a",label:"Desert"},
+  };
+  const PIPS={2:1,3:2,4:3,5:4,6:5,8:5,9:4,10:3,11:2,12:1}, RED=new Set([6,8]);
+  const CONFIG={
+    base:{rows:[3,4,5,4,3],terrain:{wood:4,brick:3,sheep:4,wheat:4,ore:3,desert:1},numbers:{2:1,3:2,4:2,5:2,6:2,8:2,9:2,10:2,11:2,12:1}},
+    ext:{rows:[3,4,5,6,5,4,3],terrain:{wood:6,brick:5,sheep:6,wheat:6,ore:5,desert:2},numbers:{2:2,3:3,4:3,5:3,6:3,8:3,9:3,10:3,11:3,12:2}},
+  };
+  const R=34,W=Math.sqrt(3)*R,VSTEP=1.5*R,PAD=14;
 
-      <div class="field">
-        <label for="num-rounds">Number of rounds</label>
-        <input type="number" id="num-rounds" min="1" max="20" value="1" />
-      </div>
+  function hexPath(cx,cy,r=R){let d="";for(let i=0;i<6;i++){const a=(Math.PI/180)*(60*i-90);d+=(i?"L":"M")+(cx+r*Math.cos(a)).toFixed(2)+","+(cy+r*Math.sin(a)).toFixed(2);}return d+"Z";}
+  function buildHexes(rows){const h=[];rows.forEach((c,row)=>{for(let i=0;i<c;i++)h.push({id:h.length,cx:(i-(c-1)/2)*W,cy:row*VSTEP});});const mx=Math.min(...h.map(x=>x.cx)),my=Math.min(...h.map(x=>x.cy));h.forEach(x=>{x.cx+=-mx+PAD+W/2;x.cy+=-my+PAD+R;});return h;}
+  function buildAdjacency(h){const adj=h.map(()=>[]),t=W*1.15;for(let a=0;a<h.length;a++)for(let b=a+1;b<h.length;b++)if(Math.hypot(h[a].cx-h[b].cx,h[a].cy-h[b].cy)<t){adj[a].push(b);adj[b].push(a);}return adj;}
+  function buildVertices(h,adj){const s=new Set();adj.forEach((n,i)=>n.forEach(j=>s.add(i+","+j)));const t=[];for(let a=0;a<h.length;a++)for(const b of adj[a])for(const c of adj[a])if(a<b&&b<c&&s.has(b+","+c))t.push([a,b,c]);return t;}
+  function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+  function expand(c){const o=[];for(const k in c)for(let i=0;i<c[k];i++)o.push(isNaN(+k)?k:+k);return o;}
+  function assignNumbers(nh,adj,pool){const num={},pl=shuffle(pool.slice());nh.forEach((h,i)=>num[h]=pl[i]);const bad=id=>adj[id].some(nb=>nb in num&&(num[nb]===num[id]||(RED.has(num[id])&&RED.has(num[nb]))));for(let it=0;it<3000;it++){const b=nh.filter(bad);if(!b.length)return num;const x=b[0|Math.random()*b.length],y=nh[0|Math.random()*nh.length];[num[x],num[y]]=[num[y],num[x]];}return null;}
+  function score(t,num,adj,v){let s=0;for(let a=0;a<t.length;a++)for(const b of adj[a])if(b>a&&t[a]===t[b]&&t[a]!=="desert")s++;const sm=v.map(([a,b,c])=>(PIPS[num[a]]||0)+(PIPS[num[b]]||0)+(PIPS[num[c]]||0));const m=sm.reduce((x,y)=>x+y,0)/sm.length;s+=sm.reduce((x,y)=>x+(y-m)**2,0)/sm.length*2.5;s+=Math.max(...sm)*0.4;return s;}
+  function generate(mode){const cfg=CONFIG[mode];const h=buildHexes(cfg.rows),adj=buildAdjacency(h),v=buildVertices(h,adj),pool=expand(cfg.numbers);let best=null;for(let t=0;t<500;t++){const ter=shuffle(expand(cfg.terrain));const nh=[];ter.forEach((r,i)=>{if(r!=="desert")nh.push(i);});const num=assignNumbers(nh,adj,pool);if(!num)continue;const sc=score(ter,num,adj,v);if(!best||sc<best.score)best={terrain:ter,num,score:sc};}return{hexes:h,adj,verts:v,...best};}
 
-      <div id="round-configs" class="stack"></div>
+  // ── Illustrated island background (warm) ───────────────────────────────────
+  function islandPath(cx,cy,baseR){let p=[];const N=30;for(let i=0;i<N;i++){const a=(Math.PI*2/N)*i;const rr=baseR*(1+0.11*Math.sin(i*1.7)+0.07*Math.cos(i*0.9+1));p.push([cx+Math.cos(a)*rr*1.32,cy+Math.sin(a)*rr*0.9]);}return "M"+p.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join("L")+"Z";}
+  function waveLine(y,amp,len){let d="M-50,"+y;for(let x=-50;x<=1650;x+=len)d+=" q "+(len/2)+" "+(-amp)+" "+len+" 0";return d;}
+  function pine(x,y,sc){return `<rect x="${x-2*sc}" y="${y-5*sc}" width="${4*sc}" height="${6*sc}" fill="#5a3414"/>`+
+    `<polygon points="${x},${y-26*sc} ${x-9*sc},${y-6*sc} ${x+9*sc},${y-6*sc}" fill="#1f5520"/>`+
+    `<polygon points="${x},${y-16*sc} ${x-11*sc},${y+2*sc} ${x+11*sc},${y+2*sc}" fill="#2a6a28"/>`;}
 
-      <button id="start-quiz" class="primary">Start Quiz</button>
-      <p id="setup-error" class="error" hidden></p>
-    </section>
+  function renderBackground(){
+    const el=document.getElementById("bg-canvas");
+    const sand=islandPath(800,560,330), land=islandPath(800,560,288);
+    const keys=Object.keys(RES).filter(k=>k!=="desert");
+    let hx="",idx=0;
+    for(let y=400;y<=740;y+=66){
+      const off=(((y-400)/66)%2)?32:0;
+      for(let x=540;x<=1060;x+=64){
+        hx+=`<path d="${hexPath(x+off,y,30)}" fill="${RES[keys[idx++%keys.length]].color}" stroke="#3a5226" stroke-width="2"/>`;
+      }
+    }
+    let waves="";
+    [430,500,690,760,330].forEach((y,i)=>{ waves+=`<path d="${waveLine(y,6,90)}" fill="none" stroke="#bfe6df" stroke-width="2" opacity="${0.10+0.02*i}"/>`; });
+    const trees=[[700,520],[880,540],[760,610],[930,500],[650,575],[850,630],[980,575],[720,470],[810,500]]
+      .map(([x,y],i)=>pine(x,y,0.85+0.25*((i*37)%3)/2)).join("");
+    el.innerHTML=`
+      <defs>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#37998d"/><stop offset="1" stop-color="#1a6760"/>
+        </linearGradient>
+        <clipPath id="landclip"><path d="${land}"/></clipPath>
+        <radialGradient id="vig" cx="0.5" cy="0.5" r="0.78">
+          <stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#06302c" stop-opacity="0.5"/>
+        </radialGradient>
+      </defs>
+      <rect x="0" y="0" width="1600" height="1000" fill="url(#sea)"/>
+      ${waves}
+      <ellipse cx="810" cy="780" rx="360" ry="60" fill="#0d4a44" opacity="0.4"/>
+      <path d="${sand}" fill="#ecd49a"/>
+      <path d="${sand}" fill="none" stroke="#d8b878" stroke-width="3" opacity="0.6"/>
+      <path d="${land}" fill="#79a447"/>
+      <g clip-path="url(#landclip)" opacity="0.92">${hx}</g>
+      <g clip-path="url(#landclip)">${trees}</g>
+      <path d="${land}" fill="none" stroke="#5d8035" stroke-width="3" opacity="0.55"/>
+      <rect x="0" y="0" width="1600" height="1000" fill="url(#vig)"/>`;
+    el.setAttribute("viewBox","0 0 1600 1000");
+    el.setAttribute("preserveAspectRatio","xMidYMid slice");
+  }
 
-    <section id="phase-scoring" class="phase" hidden>
-      <div id="scoring-header" class="scoring-header"></div>
+  function pipDots(n,cx,cy){const c=PIPS[n]||0,g=4.2,y=cy+9,x0=cx-((c-1)*g)/2;let s="";for(let i=0;i<c;i++)s+=`<circle cx="${(x0+i*g).toFixed(1)}" cy="${y}" r="1.4" fill="${RED.has(n)?"#c0392b":"#444"}"/>`;return s;}
+  function render(board){const{hexes,terrain,num}=board;const mX=Math.max(...hexes.map(h=>h.cx))+W/2+PAD,mY=Math.max(...hexes.map(h=>h.cy))+R+PAD;let svg="";hexes.forEach((h,i)=>{const res=terrain[i];svg+=`<path d="${hexPath(h.cx,h.cy)}" fill="${RES[res].color}" stroke="#082b27" stroke-width="2.5"/>`;svg+=`<text class="hexlabel" x="${h.cx}" y="${h.cy-14}">${RES[res].label}</text>`;if(res!=="desert"&&num[i]!=null){const n=num[i],red=RED.has(n);svg+=`<circle cx="${h.cx}" cy="${h.cy}" r="14" fill="#f4ead0" stroke="#c0a870" stroke-width="1.5"/>`;svg+=`<text class="tnum" x="${h.cx}" y="${h.cy+3}" font-size="${red?15:13}" fill="${red?"#c0392b":"#2b2208"}">${n}</text>`;svg+=pipDots(n,h.cx,h.cy);}else if(res==="desert"){svg+=`<text class="tnum" x="${h.cx}" y="${h.cy+5}" font-size="16">🐫</text>`;}});const el=document.getElementById("svg");el.setAttribute("viewBox",`0 0 ${mX.toFixed(0)} ${mY.toFixed(0)}`);el.innerHTML=svg;}
+  function renderReport(board){const{terrain,num,adj,verts}=board;let r=true,d=true,cl=0;for(let a=0;a<terrain.length;a++)for(const b of adj[a]){if(b<=a)continue;if(terrain[a]===terrain[b]&&terrain[a]!=="desert")cl++;if(num[a]!=null&&num[b]!=null){if(RED.has(num[a])&&RED.has(num[b]))r=false;if(num[a]===num[b])d=false;}}const sm=verts.map(([a,b,c])=>(PIPS[num[a]]||0)+(PIPS[num[b]]||0)+(PIPS[num[c]]||0));const mean=(sm.reduce((s,v)=>s+v,0)/sm.length).toFixed(2),spread=Math.max(...sm)-Math.min(...sm);const m=ok=>ok?`<span class="ok">✓ pass</span>`:`<span style="color:#b1532c">✗ fail</span>`;document.getElementById("report").innerHTML=`<div class="row"><span>6 &amp; 8 not adjacent</span>${m(r)}</div><div class="row"><span>No duplicate adjacents</span>${m(d)}</div><div class="row"><span>Same-resource touches</span><span>${cl}</span></div><div class="row"><span>Avg intersection pips</span><span>${mean}</span></div><div class="row"><span>Pip spread (max−min)</span><span>${spread}</span></div>`;}
+  function renderLegend(){document.getElementById("legend").innerHTML=Object.values(RES).map(r=>`<span><i class="swatch" style="background:${r.color}"></i>${r.label}</span>`).join("");}
 
-      <div id="contestant-buttons" class="stack"></div>
-
-      <button id="no-one-btn" class="secondary full">No one / skip</button>
-      <button id="undo-btn" class="ghost full">Undo last</button>
-
-      <h3 class="scoreboard-title">Standings</h3>
-      <table id="live-scoreboard" class="scoreboard"></table>
-    </section>
-
-    <section id="phase-round-summary" class="phase" hidden>
-      <h2 id="round-summary-title"></h2>
-      <table id="round-summary-table" class="scoreboard"></table>
-      <button id="next-round-btn" class="primary"></button>
-    </section>
-
-    <section id="phase-final" class="phase" hidden>
-      <h2>Final Results</h2>
-      <div id="winner-banner" class="winner-banner"></div>
-      <table id="final-table" class="scoreboard"></table>
-
-      <h3>Round-by-round breakdown</h3>
-      <div class="breakdown-wrap">
-        <table id="breakdown-table" class="scoreboard"></table>
-      </div>
-
-      <button id="new-quiz-btn" class="primary">Start a new quiz</button>
-    </section>
-  </main>
-
-  <script src="app.js"></script>
+  let mode="base";
+  document.querySelectorAll("#modeSeg button").forEach(b=>{b.addEventListener("click",()=>{document.querySelectorAll("#modeSeg button").forEach(x=>x.classList.remove("active"));b.classList.add("active");mode=b.dataset.mode;run();});});
+  document.getElementById("genBtn").addEventListener("click",run);
+  function run(){const board=generate(mode);render(board);renderReport(board);}
+  renderBackground();renderLegend();run();
+})();
+</script>
 </body>
 </html>
