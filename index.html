@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Scorekeeper</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main id="app">
+    <header class="app-header">
+      <h1>Quiz Scorekeeper</h1>
+    </header>
+
+    <section id="phase-setup" class="phase" hidden>
+      <h2>Set up your quiz</h2>
+
+      <div class="field">
+        <label for="num-contestants">Number of contestants</label>
+        <input type="number" id="num-contestants" min="1" max="20" value="2" />
+      </div>
+
+      <div id="contestant-names" class="stack"></div>
+
+      <div class="field">
+        <label for="num-rounds">Number of rounds</label>
+        <input type="number" id="num-rounds" min="1" max="20" value="1" />
+      </div>
+
+      <div id="round-configs" class="stack"></div>
+
+      <button id="start-quiz" class="primary">Start Quiz</button>
+      <p id="setup-error" class="error" hidden></p>
+    </section>
+
+    <section id="phase-scoring" class="phase" hidden>
+      <div id="scoring-header" class="scoring-header"></div>
+
+      <div id="contestant-buttons" class="stack"></div>
+
+      <button id="no-one-btn" class="secondary full">No one / skip</button>
+      <button id="undo-btn" class="ghost full">Undo last</button>
+
+      <h3 class="scoreboard-title">Standings</h3>
+      <table id="live-scoreboard" class="scoreboard"></table>
+    </section>
+
+    <section id="phase-round-summary" class="phase" hidden>
+      <h2 id="round-summary-title"></h2>
+      <table id="round-summary-table" class="scoreboard"></table>
+      <button id="next-round-btn" class="primary"></button>
+    </section>
+
+    <section id="phase-final" class="phase" hidden>
+      <h2>Final Results</h2>
+      <div id="winner-banner" class="winner-banner"></div>
+      <table id="final-table" class="scoreboard"></table>
+
+      <h3>Round-by-round breakdown</h3>
+      <div class="breakdown-wrap">
+        <table id="breakdown-table" class="scoreboard"></table>
+      </div>
+
+      <button id="new-quiz-btn" class="primary">Start a new quiz</button>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
